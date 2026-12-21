@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Harness Lab · 智能体实验室</title>
+  <link rel="stylesheet" href="/style.css">
+  <script defer src="/app.js"></script>
+  <script defer src="/team.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <button class="small mobile" id="menu" aria-label="课程目录" data-icon="menu"></button>
+    <a class="brand" href="#context-engineering"><span class="brandmark"><i></i><i></i><i></i></span>Harness<span>Lab</span></a>
+    <nav>
+      <a href="#context-engineering" id="learnNav" data-icon="book">课程实验室</a>
+      <a href="#team" id="teamNav" data-icon="network">多智能体实战</a>
+    </nav>
+    <div class="spacer"></div>
+    <span class="mode" id="mode">本地模式</span>
+    <button id="settings" class="outline" data-icon="tune">模型设置</button>
+  </header>
+  <div class="shell">
+    <div id="scrim" hidden></div>
+    <aside>
+      <div class="sidebarHead">
+        <div class="row"><h2>学习进度</h2><span id="progress"></span></div>
+        <div class="track"><i id="bar"></i></div>
+        <label class="search" data-icon="search"><input id="search" type="search" autocomplete="off" placeholder="搜索课程或技术点" aria-label="搜索课程或技术点"><kbd>/</kbd></label>
+      </div>
+      <div id="chapters"></div>
+    </aside>
+    <main>
+      <div id="loading">正在加载实验课程…</div>
+      <div id="course" hidden>
+        <div class="crumb row">
+          <div id="trail"></div>
+          <div class="row pager">
+            <button class="small" id="previous" title="上一课" aria-label="上一课" data-icon="left"></button>
+            <span id="index"></span>
+            <button class="small" id="next" title="下一课" aria-label="下一课" data-icon="right"></button>
+          </div>
+        </div>
+        <section class="hero">
+          <div class="heroText">
+            <span class="eyebrow" id="english"></span>
+            <h1 id="title"></h1>
+            <p id="concept"></p>
+          </div>
+          <canvas id="diagram" width="828" height="480" aria-hidden="true"></canvas>
+        </section>
+        <div class="columns">
+          <section class="panel sourcePanel">
+            <div class="row tabs">
+              <button class="selected" data-view="source" data-icon="code">实现代码</button>
+              <button data-view="guide" data-icon="layers">代码讲解</button>
+              <button data-view="interview" data-icon="chat">面试问答</button>
+              <div class="spacer"></div>
+              <button class="small" id="expand" data-icon="expand" title="展开阅读" aria-label="展开阅读"></button>
+            </div>
+            <div id="source">
+              <div class="codebar row">
+                <span class="file"><span class="py">Py</span><span id="file"></span></span>
+                <button class="quiet" id="copy" data-icon="copy">复制</button>
+              </div>
+              <pre id="code" tabindex="0"></pre>
+            </div>
+            <div id="guide" class="reading" hidden></div>
+            <div id="interview" class="reading" hidden></div>
+          </section>
+          <section class="panel runner">
+            <div class="row panelHead"><h2 data-icon="flask">单元测试</h2><button class="quiet" data-icon="reset" id="reset">重置</button></div>
+            <div class="testBody">
+              <div class="row field"><label for="args">输入参数</label><span class="format">JSON</span></div>
+              <textarea id="args" spellcheck="false" rows="6" aria-label="输入参数 JSON"></textarea>
+              <button class="primary" id="run" data-icon="play">运行测试</button>
+              <div class="row field"><h3>输出结果</h3><span id="status" role="status"></span></div>
+              <div id="output" class="empty"><span data-icon="terminal"></span>运行测试后，在这里查看结果</div>
+              <details><summary>查看默认断言</summary><pre id="assertion"></pre></details>
+            </div>
+          </section>
+        </div>
+      </div>
+      <div id="team" hidden>
+        <div class="row crumb"><span data-icon="network">多智能体实战</span><button id="teamSettings" class="quiet" data-icon="tune">设置智谱模型</button></div>
+        <section class="hero teamHero">
+          <div class="heroText"><span class="eyebrow">Multi-Agent Sandbox</span>
+          <h1>日志故障诊断</h1>
+          <p>侦查员提取证据，分析员根据文件提出假设，复核员回读原文并标注行号。每个角色完成后保存进度，断网自动重试，手动暂停后可从断点继续。</p></div>
+          <canvas id="teamDiagram" width="828" height="480" aria-hidden="true"></canvas>
+        </section>
+        <section class="panel history">
+          <label for="jobs">任务记录</label>
+          <select id="jobs"><option value="">新建诊断</option></select>
+          <button id="newTask" class="outline">新建任务</button>
+          <button id="removeTask" class="quiet" hidden>删除记录</button>
+        </section>
+        <div class="columns teamCols">
+          <section class="panel">
+            <div class="row panelHead"><h2 data-icon="file">新任务日志</h2><button class="quiet" id="example" data-icon="reset">恢复示例</button></div>
+            <div class="testBody">
+              <textarea id="logs" aria-label="待诊断日志" spellcheck="false" rows="13"></textarea>
+              <div class="row upload"><label for="upload" class="quiet" data-icon="upload">载入文件</label><input id="upload" type="file" hidden accept=".log,.txt,.jsonl,.json"><span id="lineCount"></span></div>
+              <p id="privacy"></p>
+              <p class="storage">未完成时本机保留输入，完成后删除原始日志。交接文件和检查点可在任务记录中删除。</p>
+              <label class="simulate"><input id="simulate" type="checkbox"> 在分析员开始前模拟一次断网</label>
+              <button class="primary" id="diagnose" data-icon="play">启动协作</button>
+            </div>
+          </section>
+          <section class="panel">
+            <div class="row panelHead"><h2 data-icon="network">协作轨迹</h2><span id="teamStatus" role="status">待运行</span></div>
+            <div class="testBody"><div id="roles"></div>
+            <div class="row recovery"><span id="checkpoint">尚未创建检查点</span><button class="outline" id="pause" hidden>暂停任务</button><button class="primary" id="resume" hidden>继续任务</button></div>
+            <div id="events" aria-live="polite"></div>
+            <details open><summary>沙箱权限与恢复</summary><p>分析员只读证据，复核员可以回读原文。各角色只能发布自己的文件。暂停在角色边界生效。重启服务后，离线任务自动恢复，在线任务需重新设置 Key 并点击继续。手动暂停的任务会保持暂停。</p><a href="#crash-recovery">学习断点恢复 →</a></details>
+            </div>
+          </section>
+        </div>
+        <section class="panel artifacts" hidden>
+          <div class="row panelHead"><h2 data-icon="layers">协作产物</h2><button class="quiet" id="save" data-icon="download">下载当前文件</button></div>
+          <div class="testBody"><div id="files"></div><pre id="preview"></pre></div>
+        </section>
+      </div>
+    </main>
+  </div>
+  <dialog id="config">
+    <div class="row panelHead"><h2 data-icon="tune">模型设置</h2><button class="small" id="close" data-icon="x" aria-label="关闭"></button></div>
+    <form id="configForm">
+      <label for="secret">智谱 API Key</label>
+      <div class="keybox"><input type="password" id="secret" placeholder="留空使用本地规则" maxlength="512" autocomplete="off"><button type="button" class="small" id="eye" data-icon="eye" aria-label="显示或隐藏密钥"></button></div>
+      <p>密钥只保留在当前页面和运行中任务的内存里。在线协作时，本机服务会将筛选出的日志片段及角色意见发给智谱。</p>
+      <h3>模型调用顺序</h3>
+      <div id="order"></div>
+      <p>共用同一个 Key。请求失败或动作校验失败后切换下一款。全部候选被淘汰时转本地规则。若剩余模型均无法连通，保留进度并自动重试。<a href="https://docs.bigmodel.cn/cn/guide/start/pricing" target="_blank" rel="noreferrer">查看定价 ↗</a></p>
+      <div class="row"><button type="button" class="quiet" id="clear">清除密钥</button><button class="primary" type="submit">应用设置</button></div>
+    </form>
+  </dialog>
+  <dialog id="reader"><div class="panelHead row"><h2 id="readerTitle"></h2><button id="readerClose" class="small" data-icon="x" aria-label="关闭阅读"></button></div><div id="fullText"></div></dialog>
+</body>
+</html>
