@@ -1,0 +1,15 @@
+**
+!Dockerfile
+!requirements.txt
+!requirements-service.txt
+!registry.py
+!a2a_lab.py
+!a2a_peer.py
+!harness.py
+!mcp_stdio.py
+!models.py
+!team.py
+!file_ops.py
+!service_lab.py
+!worker.py
+!observability_lab.py

@@ -1,6 +1,7 @@
 """Run local HTTP, MCP and simulated provider checks without a real API key."""
 
 import ast
+import gzip
 import http.client
 import io
 import json
@@ -14,6 +15,7 @@ import harness
 import models
 import server
 import team
+import vision_lab
 
 
 TEST_KEY = "unit-test-credential.ONLY-FOR-MOCKS"
@@ -66,6 +68,52 @@ class HttpTest(unittest.TestCase):
         finally:
             connection.close()
 
+    def test_catalog_compression_matches_plain_directory(self):
+        plain = self.request("/api/catalog", headers={"Accept-Encoding": "br, gzip;q=0"})
+        connection = http.client.HTTPConnection("127.0.0.1", self.httpd.server_port, timeout=10)
+        self.addCleanup(connection.close)
+        connection.request("GET", "/api/catalog", headers={"Accept-Encoding": "br, GZip;q=0.8"})
+        response = connection.getresponse()
+        self.assertEqual(response.getheader("Vary"), "Accept-Encoding")
+        self.assertEqual(response.getheader("Content-Encoding"), "gzip")
+        compressed = response.read()
+        self.assertEqual(len(compressed), int(response.getheader("Content-Length")))
+        self.assertLess(len(compressed), len(self.httpd.catalog_json))
+        self.assertEqual(json.loads(gzip.decompress(compressed)), plain)
+        for value in ("", "gzip;q=NaN", "br", "gzip;q=bad", "gzip;q=0", "xgzip"):
+            self.assertFalse(server.accepts_gzip(value))
+
+    def test_expert_ports_persist_but_requests_do_not(self):
+        lesson = "a2a-parallel"
+        args = server.LESSONS[lesson].meta["sample"]
+        first = self.request("/api/run", {"id": lesson, "args": args})["output"]
+        ports = self.httpd.peers.ports.copy()
+        self.assertEqual(self.httpd.peers.scopes, {})
+        second = self.request("/api/run", {"id": lesson, "args": {**args, "trace": "ord-802"}})["output"]
+        self.assertEqual(self.httpd.peers.ports, ports)
+        self.assertNotEqual(first["contextId"], second["contextId"])
+        self.assertEqual([row["line"] for row in first["evidence"]], [5, 6, 7, 8])
+        self.assertEqual([row["line"] for row in second["evidence"]], [9])
+        self.assertEqual(self.httpd.peers.scopes, {})
+
+    def test_local_pixel_grounding_endpoint(self):
+        frame = vision_lab.draw(["105", "207", "309"])
+        body = {"instruction": "打开 RB-207", "frame": frame}
+        result = self.request("/api/vision", body)
+        self.assertEqual((result["action"], result["x"], result["y"]), ("click", 60, 36))
+        self.request("/api/vision", {**body, "order": "207"}, status=400)
+        self.request("/api/vision", {**body, "frame": ["01"]}, status=400)
+        self.request("/api/vision", {**body, "instruction": "click arbitrary"}, status=400)
+        self.request("/api/vision", body, {"Origin": "https://external.invalid"}, status=403)
+        with patch("vision_train.web_model", return_value=(vision_lab.read_digit, {"total": 500})) as model:
+            self.request("/api/vision", {**body, "reader": "model", "frame": []}, status=400)
+            self.request("/api/vision", {**body, "reader": "other"}, status=400)
+            model.assert_not_called()
+            active = self.request("/api/vision", {**body, "reader": "model"})
+            self.assertEqual(active["action"], "click")
+            self.assertEqual(active["training"]["total"], 500)
+            model.assert_called_once_with()
+
     def test_catalog_source_and_every_default_case(self):
         catalog = self.request("/api/catalog")
         lessons = catalog["lessons"]
@@ -80,6 +128,8 @@ class HttpTest(unittest.TestCase):
             "prompt-caching", "mcp", "agent-evaluation", "root-cause-analysis",
             "drain3", "hierarchical-summary", "map-reduce", "fallback", "multi-agent",
             "network-recovery", "pause-resume", "crash-recovery",
+            "tool-grpo", "trajectory-reflection", "graph-rag", "computer-use",
+            "moe-routing", "flash-kernel", "pd-split",
         }.issubset(slugs))
         for item in lessons:
             with self.subTest(slug=item["id"]):

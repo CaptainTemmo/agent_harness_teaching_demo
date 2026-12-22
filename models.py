@@ -5,6 +5,7 @@ import urllib.error
 import urllib.request
 
 from team import NetworkInterrupted, parse_choice
+from observability_lab import account_usage, trace_step
 
 MODELS = ("glm-4.7-flash", "glm-4-flash-250414", "glm-z1-flash")
 ENDPOINT = "https://open.bigmodel.cn/api/paas/v4/chat/completions"
@@ -32,6 +33,8 @@ def request_text(key, model, instruction, evidence):
     try:
         with urllib.request.build_opener(NoRedirect).open(request, timeout=25) as response:
             body = json.loads(response.read(512_000))
+        if isinstance(body, dict):
+            account_usage(model, body.get("usage"))
         text = body["choices"][0]["message"]["content"]
         if not isinstance(text, str) or not text.strip():
             raise ValueError("empty")
@@ -58,8 +61,9 @@ def make_router(key, models, emit, transport=request_text):
         for model in list(available):
             emit({"role": role, "message": f"正在请求 {model}"})
             try:
-                reply = transport(key, model, instruction, evidence)
-                parse_choice(reply, options)
+                with trace_step("model.call", **{"gen_ai.request.model": model}):
+                    reply = transport(key, model, instruction, evidence)
+                    parse_choice(reply, options)
             except NetworkInterrupted:
                 disconnected.append(model)
                 emit({"role": role, "message": f"{model} · 网络不可达或请求超时"})

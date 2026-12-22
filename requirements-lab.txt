@@ -1,0 +1,7 @@
+-r requirements-service.txt
+langgraph>=1,<2
+langgraph-checkpoint-sqlite>=3,<4
+qdrant-client>=1.13,<2
+torch>=2.6,<3
+httpx>=0.27,<1
+fakeredis>=2.26,<3

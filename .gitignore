@@ -1,7 +1,9 @@
 .venv/
+.venv-milvus/
 __pycache__/
 *.pyc
 *.log
 .pytest_cache/
 .env
 .runs/
+demo-adapter.pt

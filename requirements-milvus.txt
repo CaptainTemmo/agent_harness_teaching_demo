@@ -1,0 +1,4 @@
+# Use a separate venv. PyMilvus and Drain3 require incompatible cachetools versions.
+torch>=2.6,<3
+pymilvus>=3.0.4,<4
+milvus-lite>=3.2.2,<4

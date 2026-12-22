@@ -1,0 +1,37 @@
+x-harness: &harness
+  build: .
+  environment:
+    REDIS_URL: redis://redis:6379/0
+  depends_on:
+    redis:
+      condition: service_healthy
+  init: true
+  read_only: true
+  tmpfs:
+    - /tmp
+
+services:
+  redis:
+    image: redis:7.4-alpine
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 4s
+      timeout: 2s
+      retries: 8
+    tmpfs:
+      - /data
+
+  api:
+    <<: *harness
+    ports:
+      - "127.0.0.1:8780:8780"
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8780/health', timeout=3).close()"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  worker:
+    <<: *harness
+    command: ["python", "-m", "worker"]

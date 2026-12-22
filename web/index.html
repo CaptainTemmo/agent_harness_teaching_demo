@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Harness Lab · 智能体实验室</title>
+  <link rel="icon" href="/mark.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/style.css">
   <script defer src="/app.js"></script>
   <script defer src="/team.js"></script>
@@ -15,6 +16,10 @@
     <nav>
       <a href="#context-engineering" id="learnNav" data-icon="book">课程实验室</a>
       <a href="#team" id="teamNav" data-icon="network">多智能体实战</a>
+      <a href="#a2a" id="a2aNav" data-icon="parallel">A2A 实战</a>
+      <a href="#workflow" id="flowNav" data-icon="layers" hidden>工作流</a>
+      <a href="#frontier" id="perfNav" data-icon="chip" hidden>性能实验</a>
+      <a href="#studio" id="studioNav" data-icon="flask" hidden>综合实战</a>
     </nav>
     <div class="spacer"></div>
     <span class="mode" id="mode">本地模式</span>
@@ -31,6 +36,7 @@
       <div id="chapters"></div>
     </aside>
     <main>
+      <p id="oldServer" hidden>当前服务仍在运行旧版课程。要使用 A2A，请在原终端停止服务后重新启动，或用 python server.py --preview 单独预览。</p>
       <div id="loading">正在加载实验课程…</div>
       <div id="course" hidden>
         <div class="crumb row">
@@ -49,6 +55,28 @@
           </div>
           <canvas id="diagram" width="828" height="480" aria-hidden="true"></canvas>
         </section>
+        <div id="advanced" class="labLinks" hidden>
+          <strong>进阶实验</strong>
+          <a class="studioLink" href="#studio" data-icon="flask" hidden>七项综合实战</a>
+          <a class="perfLink" href="#frontier" data-icon="terminal" hidden>性能与精度对照</a>
+          <a href="#a2a" data-icon="parallel">A2A 并行协作</a>
+          <a href="#rag-ablation" data-icon="db">检索消融与评测</a>
+          <a href="#online-attention" data-icon="chip">推理优化</a>
+          <a class="proLink" href="#neural-retrieval" data-icon="flask" hidden>神经网络训练</a>
+          <a class="proLink" href="#tiny-lm" data-icon="chip" hidden>小语言模型</a>
+          <a class="proLink" href="#workflow" data-icon="layers" hidden>审批、记忆与追踪</a>
+          <a class="proLink" href="#redis-queue" data-icon="network" hidden>服务部署</a>
+        </div>
+        <div id="proTools" class="labLinks" hidden>
+          <a class="studioLink" href="#studio" data-icon="flask" hidden>进入综合实战 →</a>
+          <a class="perfLink" href="#frontier" data-icon="terminal" hidden>性能实验 →</a>
+          <a href="#workflow" data-icon="layers">打开工作流与调用链 →</a>
+          <button id="backendToggle" class="outline" hidden>切换到 PyTorch</button>
+          <small id="backendHint"></small>
+        </div>
+        <div id="practiceLink" class="labLinks" hidden>
+          <a href="#a2a" data-icon="parallel">进入 A2A 实战，查看协议报文与分支耗时 →</a>
+        </div>
         <div class="columns">
           <section class="panel sourcePanel">
             <div class="row tabs">
@@ -81,6 +109,189 @@
           </section>
         </div>
       </div>
+      <div id="studio" hidden>
+        <section class="panel wfHead">
+          <span class="eyebrow">Agent Lab · 07</span>
+          <h1>从检索证据到执行动作</h1>
+          <p>用订单号找出排障手册，在画布上定位并打开它。下方五个对照实验可以独立运行，查看策略训练、轨迹修复和推理开销。</p>
+          <div class="perfControls">
+            <label>订单<select id="labOrder"><option>ord-801</option><option>ord-802</option><option>ord-803</option><option>ord-999</option></select></label>
+            <label>场景<select id="labFault">
+              <option value="none">正常流程</option><option value="missing">移除证据</option>
+              <option value="conflict">手册冲突</option><option value="reorder" selected>点击前重排</option>
+              <option value="occluded">遮挡编号</option><option value="wrong_detail">打开错误详情</option>
+            </select></label>
+            <label>识别器<select id="labReader"><option value="font">字模匹配</option><option value="model">PyTorch 双编码器</option></select></label>
+            <button class="primary" id="labStep" data-icon="right">单步执行</button>
+            <button class="outline" id="labGo" data-icon="play">执行到底</button>
+            <button class="quiet" id="labReset" data-icon="reset">重置</button>
+          </div>
+        </section>
+        <div id="stageGrid">
+          <section class="panel">
+            <div class="panelHead row"><h2>图谱证据</h2><a href="#graph-rag">GraphRAG →</a></div>
+            <div class="testBody" id="labGraph"></div>
+          </section>
+          <section class="panel">
+            <div class="panelHead row"><h2>视觉控制台</h2><a href="#computer-use">Computer Use →</a></div>
+            <div class="testBody">
+              <div id="labScreen"><canvas width="120" height="72" id="labPixels" role="img" aria-label="手册编号画布"></canvas><i hidden></i></div>
+              <p class="storage" id="labCaption"></p>
+            </div>
+          </section>
+        </div>
+        <section class="panel" id="labTrace">
+          <div class="panelHead row"><h2>执行记录</h2><strong id="labState" role="status"></strong></div>
+          <ol></ol>
+        </section>
+        <div class="row studioHeading"><h2>策略与推理对照</h2><button id="labBatch" class="outline" data-icon="play">运行全部对照</button></div>
+        <div id="labCases"></div>
+      </div>
+      <div id="frontier" hidden>
+        <section class="panel wfHead">
+          <span class="eyebrow">Agent Systems · Inference</span>
+          <h1>性能与精度对照</h1>
+          <p>同一份输入，两条执行路径。先看节省了什么，再检查证据、排序和输出误差。全部使用本机样例。</p>
+          <div class="perfControls">
+            <label>A2A 轮数<select id="perfRounds"><option>6</option><option>20</option><option>40</option></select></label>
+            <label>稀疏 Top-k<select id="perfK"><option>2</option><option selected>4</option><option>8</option><option>16</option></select></label>
+            <label>量化位数<select id="perfBits"><option>2</option><option selected>3</option><option>4</option></select></label>
+            <button id="perfRun" class="primary" data-icon="play">重跑六项对照</button>
+            <button id="perfSave" class="outline" data-icon="download" disabled>导出结果</button>
+            <span id="perfState" role="status"></span>
+          </div>
+        </section>
+        <div id="perfCards"></div>
+        <p class="storage">延迟来自本次请求，短样本 P95 可能接近最大值。结构实验统计元素、字节和误差，不据此推算 GPU 吞吐。神经检索需单独启动，首次会加载 PyTorch。</p>
+      </div>
+      <div id="workflow" hidden>
+        <div class="row crumb"><span data-icon="layers">工作流实战</span><span id="wfEngine"></span></div>
+        <section class="panel wfHead">
+          <span class="eyebrow">Supervisor · Human in the Loop</span>
+          <h1>审批与长期记忆</h1>
+          <p>先核对订单异常，再决定是否把摘要写入记忆。批准后重跑同一类故障，观察路由如何变化。</p>
+          <div class="labLinks">
+            <a href="#supervisor-routing">动态路由</a><a href="#human-approval">中断与恢复</a>
+            <a href="#long-term-memory">记忆与遗忘</a><a href="#otel-tracing">调用链</a><a href="#token-cost">Token 成本</a>
+          </div>
+        </section>
+        <div class="columns wfGrid">
+          <section class="panel">
+            <div class="panelHead row"><h2 data-icon="file">排查输入</h2><button class="quiet" id="wfReset">恢复样例</button></div>
+            <div class="testBody">
+              <div class="wfFields">
+                <label>用户空间 · 回车载入<input id="wfUser" value="demo" maxlength="40"></label>
+                <label>请求 ID<input id="wfTrace" value="ord-801" maxlength="80"></label>
+                <label>保留天数<input type="number" min="1" max="365" value="30" id="wfDays"></label>
+                <label>故障注入<select id="wfFault"><option value="none">正常请求</option><option value="signals">异常专家失败</option><option value="timeline">时间线失败</option></select></label>
+              </div>
+              <label for="wfLog">日志样本</label>
+              <textarea id="wfLog" spellcheck="false" rows="7"></textarea>
+              <p class="storage">本机单用户实验，用户空间用于分组。请先移除敏感内容。待审时本地保存脱敏证据和检查点，只有批准的摘要会进入画像。</p>
+              <button class="primary" id="wfStart" data-icon="play">启动工作流</button>
+            </div>
+          </section>
+          <div class="wfRight">
+            <section class="panel">
+              <div class="panelHead row"><h2 data-icon="network">路由与审批</h2><span id="wfState" role="status"></span></div>
+              <div class="testBody">
+                <div id="wfError" class="fail" role="alert"></div>
+                <div id="wfPending"></div><div id="wfSteps"></div><div id="wfDecision"></div>
+              </div>
+            </section>
+            <section class="panel">
+              <div class="panelHead row"><h2 data-icon="db">长期记忆</h2><span id="wfProfile"></span></div>
+              <div class="testBody">
+                <form id="wfSearch" class="row"><input id="wfQuery" maxlength="120" placeholder="搜索请求 ID 或异常类别" aria-label="记忆检索词"><button class="outline">检索</button></form>
+                <div id="wfMemories"></div>
+              </div>
+            </section>
+          </div>
+        </div>
+        <section class="panel" id="wfTelemetry">
+          <div class="panelHead row"><h2 data-icon="parallel">调用链与用量</h2><button class="quiet" id="wfRefresh" data-icon="reset">刷新</button></div>
+          <div class="testBody">
+            <div class="row"><select id="wfTraces" aria-label="选择调用链"></select><span id="wfOtel"></span></div>
+            <div id="wfSpans"></div>
+            <p class="storage">内存中显示最近 64 条已结束的调用链。时间条共用起点，子调用可能重叠。在线模型返回 usage 时记录 Token，配置费率后显示估算费用。</p>
+          </div>
+        </section>
+      </div>
+      <div id="a2a" hidden>
+        <div class="row crumb">
+          <span data-icon="parallel">A2A 实战</span>
+          <span>本机 HTTP · 规则模式</span>
+        </div>
+        <section class="hero a2aHero">
+          <div class="heroText">
+            <span class="eyebrow">Agent2Agent · JSON-RPC</span>
+            <h1>并行排查请求异常</h1>
+            <p>协调器把日志同时发给两个 Agent。一个标注异常，另一个追踪指定请求。对照两边的行号，找出属于这次请求的异常。</p>
+            <div class="labLinks">
+              <a href="#a2a-discovery">服务发现</a>
+              <a href="#a2a-lifecycle">任务生命周期</a>
+              <a href="#a2a-parallel">并行编排</a>
+            </div>
+          </div>
+          <div class="a2aGraph" aria-hidden="true">
+            <span data-icon="layers">分发</span>
+            <svg viewBox="0 0 48 112" preserveAspectRatio="none"><path d="M0 56H10Q20 56 20 46V26Q20 16 30 16H48M10 56Q20 56 20 66V86Q20 96 30 96H48"/></svg>
+            <div>
+              <span data-icon="search">异常信号</span>
+              <span data-icon="terminal">请求时间线</span>
+            </div>
+            <svg viewBox="0 0 48 112" preserveAspectRatio="none"><path d="M0 56H10Q20 56 20 46V26Q20 16 30 16H48M10 56Q20 56 20 66V86Q20 96 30 96H48"/></svg>
+            <span data-icon="shield">复核</span>
+          </div>
+        </section>
+        <div class="columns a2aCols">
+          <section class="panel">
+            <div class="row panelHead">
+              <h2 data-icon="file">排查任务</h2>
+              <button id="a2aReset" class="quiet" data-icon="reset">恢复示例</button>
+            </div>
+            <div class="testBody">
+              <div class="a2aFields">
+                <label>请求 ID<input id="a2aTrace" spellcheck="false" autocomplete="off" placeholder="ord-801"></label>
+                <label>故障注入<select id="a2aFault">
+                  <option value="none">正常请求</option>
+                  <option value="signals">异常信号请求失败</option>
+                  <option value="timeline">时间线请求失败</option>
+                </select></label>
+              </div>
+              <div class="row field">
+                <label for="a2aLog">日志样本</label>
+                <span id="a2aSize"></span>
+              </div>
+              <textarea id="a2aLog" rows="10" spellcheck="false" aria-describedby="a2aLimit"></textarea>
+              <p class="storage" id="a2aLimit">最多 80 行，每行 500 字符，总计 8 KiB。报文包含日志内容，请先移除敏感信息。本实验不调用在线模型。</p>
+              <button id="a2aRun" class="primary" data-icon="play">运行并行协作</button>
+            </div>
+          </section>
+          <section class="panel" id="a2aResult">
+            <div class="row panelHead">
+              <h2 data-icon="parallel">协作轨迹</h2>
+              <span id="a2aState" role="status">待运行</span>
+            </div>
+            <div class="testBody">
+              <div id="a2aGuide">
+                <h3>先跑通，再尝试两次对照实验</h3>
+                <ol>
+                  <li>运行示例，比较两条时间条的重叠区间。在协议报文里找到两个 Agent 各自的任务 ID。</li>
+                  <li>把请求 ID 改为 <code>ord-999</code>，观察日志里有异常、但指定请求没有证据时的结论。</li>
+                  <li>恢复示例，给一个分支注入故障。展开该分支的 SendMessage 报文，查看缺少日志参数时的错误。</li>
+                </ol>
+              </div>
+              <div id="a2aTraceView" hidden></div>
+              <div id="a2aVerdict" hidden></div>
+            </div>
+          </section>
+        </div>
+        <section id="a2aWire" class="panel" hidden>
+          <div class="row panelHead"><h2 data-icon="code">协议报文</h2><span id="a2aContext"></span></div>
+          <div class="testBody" id="a2aMessages"></div>
+        </section>
+      </div>
       <div id="team" hidden>
         <div class="row crumb"><span data-icon="network">多智能体实战</span><button id="teamSettings" class="quiet" data-icon="tune">设置智谱模型</button></div>
         <section class="hero teamHero">
@@ -99,6 +310,7 @@
           <section class="panel">
             <div class="row panelHead"><h2 data-icon="file">新任务日志</h2><button class="quiet" id="example" data-icon="reset">恢复示例</button></div>
             <div class="testBody">
+              <p id="teamPrefill" role="status" hidden></p>
               <textarea id="logs" aria-label="待诊断日志" spellcheck="false" rows="13"></textarea>
               <div class="row upload"><label for="upload" class="quiet" data-icon="upload">载入文件</label><input id="upload" type="file" hidden accept=".log,.txt,.jsonl,.json"><span id="lineCount"></span></div>
               <p id="privacy"></p>
@@ -116,7 +328,7 @@
             </div>
           </section>
         </div>
-        <section class="panel artifacts" hidden>
+        <section id="teamArtifacts" class="panel artifacts" hidden>
           <div class="row panelHead"><h2 data-icon="layers">协作产物</h2><button class="quiet" id="save" data-icon="download">下载当前文件</button></div>
           <div class="testBody"><div id="files"></div><pre id="preview"></pre></div>
         </section>

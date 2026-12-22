@@ -7,6 +7,7 @@ const paths = {
   menu:"M4 6h16M4 12h16M4 18h16",
   book:"M12 6Q8 3 2 5v15q5-2 10 0 5-2 10 0V5q-6-2-10 1v14",
   network:"M9 3h6v6H9zM3 16h6v5H3zM15 16h6v5h-6zM12 9v4m-6 3v-3h12v3",
+  parallel:"M3 12h3c3 0 1-7 5-7h6m-3-3 3 3-3 3M6 12c3 0 1 7 5 7h6m-3-3 3 3-3 3M3 10v4M21 5v14",
   tune:"M3 7h5m4 0h9M3 17h9m4 0h5M8 4h4v6H8zM12 14h4v6h-4z",
   search:"M18 10a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0M16 16l5.5 5.5",
   left:"M15 6l-6 6 6 6",right:"M9 6l6 6-6 6",up:"M6 15l6-6 6 6",down:"M6 9l6 6 6-6",
@@ -123,7 +124,9 @@ let catalog, current, view="source", key="", order=[], pendingOrder=[];
 let drafts={}, results={}, running=new Set(), openGroups=new Set(["context"]);
 let completed=new Set();
 try {completed = new Set(JSON.parse(localStorage.getItem("harness-complete") || "[]"));} catch {}
-const groupIcons={context:"layers",agent:"chip",rag:"db",ops:"shield",recovery:"reset",algorithm:"network"};
+const groupIcons={context:"layers",agent:"chip",rag:"db",ops:"shield",recovery:"reset",algorithm:"network",a2a:"parallel",
+  workflow:"layers",neural:"flask",platform:"terminal",frontier:"chip",advanced:"flask"};
+let flowLab, perfLab, studioLab;
 const shortNames={"chunking":"日志事件分块","drain3":"Drain3 日志模板","bm25":"BM25 检索",
   cosine:"余弦相似度","hybrid-search":"混合检索与 RRF",reranker:"重排模型", "agentic-rag":"Agentic RAG",
   "retrieval-eval":"检索评测","hierarchical-summary":"分层摘要","map-reduce":"Map-Reduce 摘要",
@@ -154,7 +157,7 @@ function sidebar() {
       link.href="#"+item.id;
       link.title=item.english;
       link.onclick=()=>menu(false);
-      if(current===item && location.hash!=="#team") link.classList.add("active");
+      if(current===item && !$("#course").hidden) link.classList.add("active");
       if(completed.has(item.id)) {
         link.classList.add("done");
         link.prepend(icon("check"));
@@ -174,7 +177,7 @@ $("#search").oninput=sidebar;
 document.addEventListener("keydown",event=>{
   if(event.key==="Escape") menu(false);
   if(event.key==="/" && !event.ctrlKey && !event.altKey &&
-     !event.target.matches("input,textarea") && !$("dialog[open]")){
+     !event.target.matches("input,textarea,select") && !$("dialog[open]")){
     event.preventDefault();
     if(matchMedia("(max-width:1040px)").matches) menu(true);
     $("#search").focus();
@@ -223,15 +226,59 @@ function showView(name) {
 all("[data-view]").forEach(button=>button.onclick=()=>showView(button.dataset.view));
 function route(){
   const id=location.hash.slice(1);
-  const team=id==="team";
+  const team=id==="team", a2a=id==="a2a" && Boolean(catalog.groups.a2a);
+  const flow=id==="workflow" && Boolean(flowLab);
+  const perf=id==="frontier" && Boolean(perfLab);
+  const studio=id==="studio" && Boolean(studioLab);
+  $("#studio").hidden=!studio;
+  $("#studioNav").classList.toggle("active",studio);
+  $("#frontier").hidden=!perf;
+  $("#perfNav").classList.toggle("active",perf);
+  $("#workflow").hidden=!flow;
+  $("#flowNav").classList.toggle("active",flow);
   $("#team").hidden=!team;
-  $("#course").hidden=team;
+  $("#a2a").hidden=!a2a;
+  $("#course").hidden=team||a2a||flow||perf||studio;
   $("#teamNav").classList.toggle("active",team);
-  $("#learnNav").classList.toggle("active",!team);
+  $("#a2aNav").classList.toggle("active",a2a);
+  $("#learnNav").classList.toggle("active",!team&&!a2a&&!flow&&!perf&&!studio);
   window.scrollTo({top:0,behavior:"instant"});
   menu(false);
+  if(studio){
+    openGroups.add("advanced");
+    sidebar();
+    document.title="综合实战 · Harness Lab";
+    studioLab.openStudio();
+    return;
+  }
+  if(perf){
+    openGroups.add("frontier");
+    sidebar();
+    document.title="性能与精度对照 · Harness Lab";
+    perfLab.openBench();
+    return;
+  }
+  if(flow){
+    openGroups.add("workflow");
+    sidebar();
+    document.title="工作流与记忆 · Harness Lab";
+    flowLab.openWorkflow();
+    return;
+  }
   if(team) {sidebar();document.title="日志故障诊断 · Harness Lab";return;}
+  if(a2a) {
+    openGroups.add("a2a");
+    sidebar();
+    document.title="A2A 并行排查 · Harness Lab";
+    return;
+  }
   current=catalog.lessons.find(item=>item.id===id)||catalog.lessons[0];
+  $("#advanced").hidden=current!==catalog.lessons[0]||!catalog.groups.a2a;
+  $("#practiceLink").hidden=current.group!=="a2a";
+  $("#proTools").hidden=!["workflow","neural","platform","frontier","advanced"].includes(current.group);
+  $("#backendToggle").hidden=current.group!=="neural";
+  $("#backendHint").textContent=current.id==="neural-retrieval"?"PyTorch 首次训练并建库，之后复用模型和索引。":
+    current.group==="neural"?"默认运行 Python 对照组。切换后将用 CPU 训练，首次加载可能较慢。":"";
   $("#learnNav").href="#"+current.id;
   openGroups.add(current.group);
   if($("#search").value && !$(".lesson[href='#"+current.id+"']")) $("#search").value="";
@@ -292,6 +339,14 @@ $("#copy").onclick=async()=>{
 function displayResult(){
   const result=results[current.id];
   const busy=running.has(current.id);
+  $("#backendToggle").disabled=busy;
+  if(current.group==="neural"){
+    try{
+      const args=JSON.parse($("#args").value);
+      if(!args || typeof args!=="object" || Array.isArray(args)) throw Error();
+      $("#backendToggle").textContent=args.backend==="torch"?"切换到 Python":"切换到 PyTorch";
+    }catch{$("#backendToggle").disabled=true;}
+  }
   $("#run").disabled=busy;
   $("#args").disabled=busy;
   $("#reset").disabled=busy;
@@ -319,6 +374,17 @@ $("#reset").onclick=()=>{
   $("#args").value=pretty(current.sample);
   $("#args").oninput();
 };
+$("#backendToggle").onclick=()=>{
+  const args=JSON.parse($("#args").value);
+  args.backend=args.backend==="torch"?"python":"torch";
+  $("#args").value=pretty(args);
+  $("#args").oninput();
+};
+function markComplete(id){
+  completed.add(id);
+  try {localStorage.setItem("harness-complete",pretty([...completed]));} catch {}
+  sidebar();
+}
 $("#run").onclick=async()=>{
   const id=current.id;
   running.add(id);
@@ -331,17 +397,13 @@ $("#run").onclick=async()=>{
       body:JSON.stringify({id,args})});
     const result=await response.json();
     results[id]=result;
-    if(result.passed===true){
-      completed.add(id);
-      try {localStorage.setItem("harness-complete",pretty([...completed]));} catch {}
-      sidebar();
-    }
+    if(result.passed===true) markComplete(id);
   } catch(error){results[id]={error:error.message};}
   finally{
     running.delete(id);
     if(current.id===id) {
       displayResult();
-      if(location.hash!=="#team" && $("#output").getBoundingClientRect().top>innerHeight-95)
+      if(!$("#course").hidden && $("#output").getBoundingClientRect().top>innerHeight-95)
         $("#output").scrollIntoView({block:"center",behavior:"smooth"});
     }
   }

@@ -11,6 +11,7 @@ import uuid
 
 import models
 import team
+from observability_lab import trace_step
 from file_ops import retry_busy
 
 ACTIVE = {"running", "pausing", "waiting_network"}
@@ -213,6 +214,11 @@ class Job:
         return False
 
     def work(self, ask):
+        with trace_step("team.run") as meta:
+            self._work(ask)
+            meta["job.status"] = self.state["status"]
+
+    def _work(self, ask):
         failures = 0
         try:
             while True:
@@ -232,7 +238,8 @@ class Job:
                             self.state["simulate"] = False
                             self.note("教学演练：模拟一次断网")
                             raise team.NetworkInterrupted()
-                    used = team.run_stage(self.root, stage, ask, self.emit)
+                    with trace_step("team.stage", stage=stage):
+                        used = team.run_stage(self.root, stage, ask, self.emit)
                 except team.NetworkInterrupted:
                     with self.lock:
                         if self.at_pause():

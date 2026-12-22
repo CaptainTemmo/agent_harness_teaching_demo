@@ -1,0 +1,2 @@
+-r requirements-lab.txt
+sentence-transformers>=5,<6

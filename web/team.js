@@ -98,6 +98,7 @@ let selectedId="", generation=0, timer, lastSnapshot="", busy=false;
 let liveJob=null;
 
 function updateLog(){
+  $("#teamPrefill").hidden=true;
   const text=$("#logs").value;
   const lines=text?text.split("\n").length:0;
   $("#lineCount").textContent=lines.toLocaleString()+" 行 · "+(new Blob([text]).size/1024).toFixed(1)+" KiB";
@@ -131,6 +132,8 @@ async function historyList(restore=false){
   }
 }
 function updateControls(){
+  const handoff=$("#a2aHandoff");
+  if(handoff) handoff.disabled=busy;
   const state=liveJob?.status;
   const active=activeStates.includes(state);
   $("#pause").hidden=!active;
@@ -169,7 +172,7 @@ function showJob(job){
   all("#roles span").forEach((element,index)=>element.classList.toggle("done",index<step));
   files=job.files;
   const names=Object.keys(files);
-  $(".artifacts").hidden=!names.length;
+  $("#teamArtifacts").hidden=!names.length;
   $("#files").replaceChildren();
   for(const name of names){
     const button=el("button",name);
@@ -207,10 +210,36 @@ async function selectJob(id){
   $("#teamStatus").textContent=id?"正在读取":"待运行";
   $("#teamStatus").className="";
   $("#checkpoint").textContent="尚未创建检查点";
-  $(".artifacts").hidden=true;
+  $("#teamArtifacts").hidden=true;
+  files={};
+  activeFile="";
+  $("#files").replaceChildren();
+  $("#preview").textContent="";
   timeline();
   updateControls();
   if(id)await poll(generation);
+}
+function prefillTeam(evidence){
+  if(busy || !evidence.length) return;
+  // Preserve gaps so the three roles can cite the original log line numbers.
+  const rows=[];
+  for(const {line,text} of evidence) rows[line-1]=text;
+  const next=rows.join("\n");
+  const logs=$("#logs");
+  if(logs.value && logs.value!==catalog.log && logs.value!==next &&
+     !confirm("多智能体实战中已有自定义日志。要用已核对的 A2A 证据替换这份输入吗？已保存的任务不受影响。")) return;
+  selectJob("");
+  $("#simulate").checked=false;
+  logs.value=next;
+  updateLog();
+  $("#teamPrefill").textContent="已预填 "+evidence.length+" 行 A2A 证据，空行用于保留原始行号。请先检查内容和模型设置，再手动启动协作。";
+  $("#teamPrefill").hidden=false;
+  window.addEventListener("hashchange",()=>{
+    if(location.hash!=="#team") return;
+    logs.scrollTop=Math.max(0,evidence[0].line-3)*parseFloat(getComputedStyle(logs).lineHeight);
+    $("#teamPrefill").scrollIntoView({block:"nearest"});
+  },{once:true});
+  location.hash="#team";
 }
 async function command(action){
   if(busy)return;
@@ -222,7 +251,7 @@ async function command(action){
   if(action==="new"){
     $("#teamStatus").className="";
     $("#teamStatus").textContent="正在创建…";
-    $(".artifacts").hidden=true;
+    $("#teamArtifacts").hidden=true;
     timeline();
     lastSnapshot="";
   }
@@ -259,7 +288,10 @@ $("#upload").onchange=async event=>{
   if(!file) return;
   event.target.value="";
   if(file.size>12*1024*1024){notice("文件最大为 12 MiB");return;}
-  $("#logs").value=await file.text();
+  const session=generation;
+  const content=await file.text();
+  if(session!==generation) return;
+  $("#logs").value=content;
   updateLog();
 };
 $("#jobs").onchange=event=>selectJob(event.target.value);
@@ -276,6 +308,28 @@ async function start(){
   $("#logs").value=catalog.log;
   updateLog();
   updateMode();
+  if(catalog.groups.advanced){
+    studioLab=await import("/studio.js");
+    $("#studioNav").hidden=false;
+    for(const link of all(".studioLink"))link.hidden=false;
+  }
+  if(catalog.groups.frontier){
+    perfLab=await import("/frontier.js");
+    $("#perfNav").hidden=false;
+    for(const link of all(".perfLink"))link.hidden=false;
+  }
+  if(catalog.groups.workflow){
+    flowLab=await import("/workflow.js");
+    $("#flowNav").hidden=false;
+    for(const link of all(".proLink")) link.hidden=false;
+  }
+  if(catalog.groups.a2a){
+    const lab=await import("/a2a.js");
+    lab.resetA2A();
+  }else{
+    $("#a2aNav").hidden=true;
+    $("#oldServer").hidden=false;
+  }
   timeline();
   $("#loading").hidden=true;
   window.addEventListener("hashchange",route);

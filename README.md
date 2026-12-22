@@ -1,6 +1,12 @@
 # Harness Lab
 
-在浏览器里学习 39 个 Agent、RAG 和模型算法主题。每节课包含概念说明、实际执行的 Python 函数、代码讲解、面试题和参考答案。使用自定义 JSON 观察另一组结果，使用默认用例验证断言。
+在浏览器里学习 73 个 Agent、RAG 和模型算法主题。每节课包含概念说明、实际执行的 Python 函数、代码讲解、面试题和参考答案。使用自定义 JSON 观察另一组结果，使用默认用例验证断言。
+
+打开顶部「综合实战」，点击「执行到底」。Agent 会从知识图谱中查出订单对应的排障手册，读取画布像素，识别重排后的按钮，点击并验证详情。下方「运行全部对照」可以同时查看工具策略、反思修复、专家负载、注意力分块和 KV 传输。参见[七项实战的复现与面试手册](STUDIO.md)。
+
+顶部「性能实验」可以直接运行六组对照，调节 A2A 轮数、稀疏 Top-k 和量化位宽，导出含参数和测量数据的 JSON。神经检索可单独启动。先读[三分钟实验路线](FRONTIER.md)，再用 [32 组种子对照](quality_sweep.py) 复查排序和数值误差。
+
+想做求职演示，可以从顶部「工作流」开始，再读[面试演示与实验手册](INTERVIEW.md)。全部课程的默认用例可离线运行。可以用同一条订单日志展示分布式取证、人工审批、记忆复用和链路追踪，再用对照实验解释模型训练与推理优化。
 
 ## 启动
 
@@ -14,6 +20,44 @@ Windows 安装 Python 3.11 或更高版本，在仓库目录双击 `start.bat`�
 ```
 
 在其他系统上使用 Python 创建虚拟环境，运行 `python -m pip install -r requirements.txt` 和 `python server.py`。可传 `--no-browser` 和 `--port 8765`。使用支持硬链接的本地文件系统（如 NTFS）。界面只依赖本地静态资源。
+
+如果旧版服务仍在运行，停止后重启才能加载新课程。也可以运行 `python server.py --preview`，默认打开 http://127.0.0.1:8766/ ，任务单独保存在 `.runs/preview/`。浏览器进度按端口分开保存。
+
+### 完整实验环境
+
+`start.bat` 仅自动安装基础课程依赖。使用完整环境可以运行真实 LangGraph、PyTorch、Qdrant、OpenTelemetry、FastAPI 和内存队列演示。在仓库目录执行以下命令，已安装的虚拟环境可以直接运行最后一条。
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -r requirements-lab.txt
+.\.venv\Scripts\python.exe -X utf8 server.py --preview
+```
+
+| 实战手册 | 适合演示的技术 | 依赖与边界 |
+| --- | --- | --- |
+| [工作流、人工审批、记忆](WORKFLOW.md) | LangGraph 条件边、interrupt、SQLite 检查点、用户画像与 TTL | 未安装图依赖时界面明确显示 Python 状态机。用户空间用于本机分组。 |
+| [检索和训练](NEURAL.md) | Embedding、Qdrant、Milvus Lite、Transformer 精排、LoRA、DPO、小语言模型 | 4 节课均可点「切换到 PyTorch」再运行。使用 CPU，默认不下载预训练权重。Milvus 对照使用独立虚拟环境。 |
+| [链路追踪与推理服务](PLATFORM.md) | OpenTelemetry、Langfuse、Token 成本、PagedAttention、连续批处理、vLLM | 默认本机追踪。外部导出须显式开启，vLLM 客户端需另行启动兼容推理服务。 |
+| [异步服务](SERVICE.md) | FastAPI、Redis、幂等任务、租约、Docker Compose | `python -m worker --demo` 使用 FakeRedis。Compose 版使用独立 Redis 和 worker。 |
+| [注意力内核与索引](ATTENTION.md) | MLA 权重吸收、DSA 索引训练、PyTorch SDPA | 前两项默认离线。内核计时需 PyTorch。 |
+| [推理服务流式压测](STREAM_BENCH.md) | 首段可见文本、P50、P95、输出 Token 吞吐 | 需单独运行本机 vLLM。SSE 测试可离线运行。 |
+| [策略学习与反馈修复](AGENT_RL.md) | 工具调用 GRPO、轨迹修订、配对回归 | 训练离散策略，规则复核器只读工具反馈。 |
+| [GraphRAG 与 Computer Use](STUDIO.md) | 有来源的知识图谱、多跳检索、图文双编码器、坐标点击 | 默认本地字模，PyTorch 模式按需在 CPU 训练。 |
+| [MoE 与注意力内核](MOE_GPU.md) | 路由平衡、双进程专家派发、Triton 与 CUDA C++ | 网页用 CPU 参考。Gloo 需 PyTorch，自定义 GPU 前向需另备环境。 |
+| [分离式推理](PD_SERVING.md) | Prefill、Decode、跨进程 KV 传输与异常回退 | 默认双进程在本机运行，独立缓存按租户和模型隔离。 |
+
+任务和工作流数据都在本机 `.runs/` 下。切换用户空间不会清除旧记录，工作流页面可单条删除，过期清理在下次访问时执行。
+
+## 进阶实验
+
+| 入口 | 动手操作 | 检查结果 |
+| --- | --- | --- |
+| 综合实战 | 先运行「点击前重排」，再切换到「手册冲突」或「打开错误详情」 | 过期坐标被丢弃，证据冲突不触发点击，错误详情不能通过复核。 |
+| A2A 实战 | 先跑订单示例，再将请求改成 `ord-802` | 证据从 L5–L8 切换为 L9。展开报文，检查两个独立的任务 ID 和共享的上下文。 |
+| A2A 跨服务协作 | 在多轮课取消任务，在联合排查课改变升级阈值 | 观察取消后的终态、MCP 工具调用和三角色报告。 |
+| 协作、安全与评测 | 比较检索消融和检索回归门禁 | 检查平均分提升时仍然退化的具体问题。 |
+| 模型算法 | 运行分块注意力、GQA 和投机解码 | 对照数值误差、缓存元素个数与拒绝后的采样分布。 |
+
+A2A 实战在首次排查时启动两个回环 HTTP 服务，后续复用端口和线程，每轮分配独立任务账本。详见[复用与隔离实验](A2A_PERF.md)。日志限制为 UTF-8 8 KiB、80 行、每行 500 字符。报文会展示脱敏后的输入，仍请先移除敏感信息。「交给三角色复核」只预填已核实的行，在多智能体实战中手动启动后才会按当前模型设置运行。
 
 ## 建议动手顺序
 
@@ -54,6 +98,13 @@ Windows 安装 Python 3.11 或更高版本，在仓库目录双击 `start.bat`�
 | `context_lab.py`、`harness.py`、`mcp_stdio.py` | 上下文策略、执行循环和 MCP stdio 工具 |
 | `retrieval.py`、`training.py`、`ops_lab.py` | 检索、训练计算、评测与安全 |
 | `team.py`、`models.py` | 文件能力边界、角色交接、模型路由和输出校验 |
+| `a2a_peer.py`、`a2a_lab.py`、`test_a2a.py` | A2A 1.0 JSON-RPC 教学子集、并行编排、条件路由、协议与并发测试 |
+| `benchmark_lab.py`、`test_benchmark_lab.py` | 检索消融、错例定位与命令行回归检查 |
+| `inference_lab.py`、`test_inference_lab.py` | 在线 softmax、分组查询注意力、投机解码与数值对照 |
+| `frontier_lab.py`、`web/frontier.js`、`test_frontier.py` | 按角色筛选证据、跨实例前缀缓存、网页性能对照 |
+| `attention_lab.py`、`quant_lab.py`、`sdpa_bench.py`、`quality_sweep.py` | MLA、DSA、TurboQuant、真实内核计时与跨样例复测 |
+| `agent_rl_lab.py`、`graph_lab.py`、`vision_lab.py`、`vision_train.py`、`web/studio.js` | 工具轨迹、三跳证据、图文对比训练与浏览器画布执行 |
+| `moe_lab.py`、`expert_parallel.py`、`gpu_kernels.py`、`pd_lab.py` | 专家并行、因果注意力、预填充与解码分离 |
 | `jobs.py`、`recovery_lab.py`、`file_ops.py` | 真实恢复调度器、可控的恢复练习和 Windows 文件占用重试 |
 | `web/` | 课程导航、代码阅读、参数编辑、任务记录和角色轨迹 |
 | `test_jobs.py`、`test_server.py` | 进程强制退出、网络模拟、接口与全部默认用例 |
